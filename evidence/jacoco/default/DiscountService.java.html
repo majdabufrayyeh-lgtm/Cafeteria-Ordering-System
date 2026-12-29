@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DiscountService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">cafeteria-ordering-system</a> &gt; <a href="index.source.html" class="el_package">default</a> &gt; <span class="el_source">DiscountService.java</span></div><h1>DiscountService.java</h1><pre class="source lang-java linenums">import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/** Automatic discount (R9) and discount codes (R18). Discounts never stack. */
+<span class="fc" id="L6">final class DiscountService {</span>
+    private static final double RATE = 0.10;
+    private static final double AUTOMATIC_MINIMUM = 20.00;
+    private static final double CODE_MINIMUM = 5.00;
+    private static final double CODE_MAXIMUM = 100.00;
+
+<span class="fc" id="L12">    private final Map&lt;String, Double&gt; codes = Map.of(&quot;SAVE10&quot;, RATE);</span>
+<span class="fc" id="L13">    private final Set&lt;String&gt; expiredCodes = Set.of(&quot;OLD10&quot;);</span>
+<span class="fc" id="L14">    private String appliedCode = &quot;&quot;;</span>
+
+    String describeTotal(double subtotal) {
+<span class="pc bpc" id="L17" title="1 of 4 branches missed.">        if (!Double.isFinite(subtotal) || subtotal &lt;= 0) return &quot;Invalid subtotal amount&quot;;</span>
+<span class="fc bfc" id="L18" title="All 2 branches covered.">        double discount = subtotal &gt;= AUTOMATIC_MINIMUM ? subtotal * RATE : 0;</span>
+<span class="fc" id="L19">        return String.format(Locale.US, &quot;Discount: %.2f, Total: %.2f JOD&quot;, discount, subtotal - discount);</span>
+    }
+
+    String apply(String code, double subtotal) {
+<span class="fc bfc" id="L23" title="All 4 branches covered.">        if (code == null || code.isBlank()) return &quot;Discount code is required&quot;;</span>
+<span class="fc" id="L24">        String key = code.trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L25">        clear();</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">        if (expiredCodes.contains(key)) return &quot;Code has expired&quot;;</span>
+<span class="fc" id="L27">        Double rate = codes.get(key);</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        if (rate == null) return &quot;Invalid discount code&quot;;</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        if (!isEligibleForCode(subtotal)) return &quot;Subtotal not eligible&quot;;</span>
+<span class="fc" id="L30">        appliedCode = key;</span>
+<span class="fc" id="L31">        return String.format(Locale.US, &quot;Discount applied. Total: %.2f JOD&quot;, subtotal * (1 - rate));</span>
+    }
+
+    /** The amount to charge; an applied code is checked again against the real subtotal. */
+    double totalFor(double subtotal) {
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        boolean automatic = subtotal &gt;= AUTOMATIC_MINIMUM;</span>
+<span class="pc bpc" id="L37" title="1 of 4 branches missed.">        boolean byCode = !appliedCode.isEmpty() &amp;&amp; isEligibleForCode(subtotal);</span>
+<span class="fc bfc" id="L38" title="All 4 branches covered.">        return automatic || byCode ? Money.round(subtotal * (1 - RATE)) : subtotal;</span>
+    }
+
+<span class="fc" id="L41">    void clear() { appliedCode = &quot;&quot;; }</span>
+
+    private static boolean isEligibleForCode(double subtotal) {
+<span class="fc bfc" id="L44" title="All 4 branches covered.">        return subtotal &gt;= CODE_MINIMUM &amp;&amp; subtotal &lt;= CODE_MAXIMUM;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

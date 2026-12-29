@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AccountService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">cafeteria-ordering-system</a> &gt; <a href="index.source.html" class="el_package">default</a> &gt; <span class="el_source">AccountService.java</span></div><h1>AccountService.java</h1><pre class="source lang-java linenums">import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/** Registration (R1), sign-in (R2) and password changes (R19). */
+<span class="fc" id="L8">final class AccountService {</span>
+    private static final int MIN_PASSWORD = 6;
+    private static final int MAX_PASSWORD = 20;
+    private static final String EMAIL_PATTERN = &quot;^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$&quot;;
+
+<span class="fc" id="L13">    private final Map&lt;String, CafeteriaService.User&gt; users = new LinkedHashMap&lt;&gt;();</span>
+    private String signedInEmail;
+
+    String register(String name, String email, String password) {
+<span class="fc bfc" id="L17" title="All 2 branches covered.">        if (isBlank(name)) return &quot;Name is required&quot;;</span>
+<span class="fc bfc" id="L18" title="All 2 branches covered.">        if (isBlank(email)) return &quot;Email is required&quot;;</span>
+<span class="fc" id="L19">        String key = normalize(email);</span>
+<span class="fc bfc" id="L20" title="All 2 branches covered.">        if (!key.matches(EMAIL_PATTERN)) return &quot;Invalid email format&quot;;</span>
+<span class="fc" id="L21">        String lengthError = passwordLengthError(password);</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        if (lengthError != null) return lengthError;</span>
+<span class="fc bfc" id="L23" title="All 2 branches covered.">        if (users.containsKey(key)) return &quot;Email already registered&quot;;</span>
+<span class="fc" id="L24">        add(name.trim(), key, password, &quot;CUSTOMER&quot;);</span>
+<span class="fc" id="L25">        signedInEmail = key;</span>
+<span class="fc" id="L26">        return &quot;Registration successful&quot;;</span>
+    }
+
+    String login(String email, String password) {
+<span class="fc bfc" id="L30" title="All 4 branches covered.">        if (isBlank(email) || isBlank(password)) return &quot;Email and password are required&quot;;</span>
+<span class="fc" id="L31">        CafeteriaService.User user = users.get(normalize(email));</span>
+<span class="fc bfc" id="L32" title="All 4 branches covered.">        if (user == null || !PasswordHasher.matches(password, user.passwordValue())) {</span>
+<span class="fc" id="L33">            return &quot;Invalid email or password&quot;;</span>
+        }
+<span class="fc" id="L35">        signedInEmail = user.email;</span>
+<span class="fc" id="L36">        return &quot;Login successful&quot;;</span>
+    }
+
+    String changePassword(String current, String next, String confirmation) {
+<span class="fc" id="L40">        CafeteriaService.User user = currentUser();</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        if (user == null) return &quot;Please log in&quot;;</span>
+<span class="fc bfc" id="L42" title="All 4 branches covered.">        if (current == null || !PasswordHasher.matches(current, user.passwordValue())) {</span>
+<span class="fc" id="L43">            return &quot;Current password is incorrect&quot;;</span>
+        }
+<span class="fc" id="L45">        String lengthError = passwordLengthError(next);</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        if (lengthError != null) return lengthError;</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        if (next.equals(current)) return &quot;New password must be different&quot;;</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        if (!next.equals(confirmation)) return &quot;Passwords do not match&quot;;</span>
+<span class="fc" id="L49">        user.setPassword(PasswordHasher.hash(next));</span>
+<span class="fc" id="L50">        return &quot;Password changed successfully&quot;;</span>
+    }
+
+    /** Adds an account; an already hashed password (from the database) is kept as is. */
+    void add(String name, String email, String password, String role) {
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">        String raw = password == null ? &quot;&quot; : password;</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        String stored = PasswordHasher.isHashed(raw) ? raw : PasswordHasher.hash(raw);</span>
+<span class="fc" id="L57">        users.put(email, new CafeteriaService.User(name, email, stored, role));</span>
+<span class="fc" id="L58">    }</span>
+
+<span class="fc" id="L60">    void clear() { users.clear(); }</span>
+<span class="fc" id="L61">    Collection&lt;CafeteriaService.User&gt; all() { return Collections.unmodifiableCollection(users.values()); }</span>
+<span class="fc" id="L62">    String signedInEmail() { return signedInEmail; }</span>
+<span class="fc" id="L63">    void setSignedInEmail(String email) { signedInEmail = email; }</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">    boolean isSignedIn() { return currentUser() != null; }</span>
+<span class="fc" id="L65">    boolean isAdmin() { return hasRole(&quot;ADMIN&quot;); }</span>
+<span class="pc bpc" id="L66" title="1 of 4 branches missed.">    boolean isStaff() { return hasRole(&quot;ADMIN&quot;) || hasRole(&quot;STAFF&quot;); }</span>
+
+    private boolean hasRole(String role) {
+<span class="fc" id="L69">        CafeteriaService.User user = currentUser();</span>
+<span class="pc bpc" id="L70" title="1 of 4 branches missed.">        return user != null &amp;&amp; role.equals(user.role);</span>
+    }
+
+    private CafeteriaService.User currentUser() {
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        return signedInEmail == null ? null : users.get(signedInEmail);</span>
+    }
+
+    private static String passwordLengthError(String password) {
+<span class="fc bfc" id="L78" title="All 4 branches covered.">        if (password == null || password.length() &lt; MIN_PASSWORD) return &quot;Password too short&quot;;</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (password.length() &gt; MAX_PASSWORD) return &quot;Password too long&quot;;</span>
+<span class="fc" id="L80">        return null;</span>
+    }
+
+<span class="fc bfc" id="L83" title="All 4 branches covered.">    private static boolean isBlank(String text) { return text == null || text.isBlank(); }</span>
+<span class="fc" id="L84">    private static String normalize(String email) { return email.trim().toLowerCase(Locale.ROOT); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

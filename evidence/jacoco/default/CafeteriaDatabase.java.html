@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CafeteriaDatabase.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">cafeteria-ordering-system</a> &gt; <a href="index.source.html" class="el_package">default</a> &gt; <span class="el_source">CafeteriaDatabase.java</span></div><h1>CafeteriaDatabase.java</h1><pre class="source lang-java linenums">import java.sql.*;
+import java.util.*;
+
+/** SQLite storage for user accounts, menu items, and order records. */
+public class CafeteriaDatabase implements AutoCloseable {
+    private final Connection connection;
+<span class="fc" id="L7">    public CafeteriaDatabase(String file) throws SQLException {</span>
+<span class="fc" id="L8">        connection = DriverManager.getConnection(&quot;jdbc:sqlite:&quot; + file);</span>
+<span class="fc" id="L9">        try (Statement st = connection.createStatement()) {</span>
+<span class="fc" id="L10">            st.executeUpdate(&quot;PRAGMA foreign_keys = ON&quot;);</span>
+<span class="fc" id="L11">            st.executeUpdate(&quot;CREATE TABLE IF NOT EXISTS users (email TEXT PRIMARY KEY, name TEXT NOT NULL, password TEXT NOT NULL, role TEXT NOT NULL)&quot;);</span>
+<span class="fc" id="L12">            st.executeUpdate(&quot;CREATE TABLE IF NOT EXISTS menu_items (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, price REAL NOT NULL, stock INTEGER NOT NULL, active INTEGER NOT NULL)&quot;);</span>
+<span class="fc" id="L13">            st.executeUpdate(&quot;CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY, customer_email TEXT NOT NULL, order_date TEXT NOT NULL, items TEXT NOT NULL, total REAL NOT NULL, status TEXT NOT NULL, rating INTEGER, prep_minutes INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT '2026-01-01T00:00:00Z')&quot;);</span>
+<span class="fc" id="L14">            boolean hasCreatedAt=false;</span>
+<span class="fc" id="L15">            try (ResultSet columns=st.executeQuery(&quot;PRAGMA table_info(orders)&quot;)) {</span>
+<span class="fc bfc" id="L16" title="All 4 branches covered.">                while(columns.next())if(&quot;created_at&quot;.equalsIgnoreCase(columns.getString(&quot;name&quot;)))hasCreatedAt=true;</span>
+            }
+<span class="pc bpc" id="L18" title="1 of 2 branches missed.">            if(!hasCreatedAt)st.executeUpdate(&quot;ALTER TABLE orders ADD COLUMN created_at TEXT NOT NULL DEFAULT '2026-01-01T00:00:00Z'&quot;);</span>
+<span class="fc" id="L19">            addColumnIfMissing(st,&quot;payment_status&quot;,&quot;UNPAID&quot;);</span>
+<span class="fc" id="L20">            addColumnIfMissing(st,&quot;order_type&quot;,&quot;PICKUP&quot;);</span>
+        }
+<span class="fc" id="L22">    }</span>
+    private static void addColumnIfMissing(Statement st,String column,String defaultValue) throws SQLException {
+<span class="fc" id="L24">        try (ResultSet columns=st.executeQuery(&quot;PRAGMA table_info(orders)&quot;)) {</span>
+<span class="fc bfc" id="L25" title="All 4 branches covered.">            while(columns.next())if(column.equalsIgnoreCase(columns.getString(&quot;name&quot;)))return;</span>
+<span class="pc bpc" id="L26" title="1 of 2 branches missed.">        }</span>
+<span class="fc" id="L27">        st.executeUpdate(&quot;ALTER TABLE orders ADD COLUMN &quot;+column+&quot; TEXT NOT NULL DEFAULT '&quot;+defaultValue+&quot;'&quot;);</span>
+<span class="fc" id="L28">    }</span>
+    public void loadInto(CafeteriaService service) throws SQLException {
+        int savedUserCount;
+<span class="fc" id="L31">        try (Statement st=connection.createStatement(); ResultSet rs=st.executeQuery(&quot;SELECT COUNT(*) FROM users&quot;)) { rs.next(); savedUserCount=rs.getInt(1); }</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">        if(savedUserCount&gt;0) {</span>
+<span class="fc" id="L33">            service.clearUsers();</span>
+<span class="fc" id="L34">            try (Statement st=connection.createStatement(); ResultSet rs=st.executeQuery(&quot;SELECT name,email,password,role FROM users ORDER BY email&quot;)) {</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">                while(rs.next()) service.restoreUser(rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4));</span>
+            }
+        }
+        int savedMenuCount;
+<span class="fc" id="L39">        try (Statement st=connection.createStatement(); ResultSet rs=st.executeQuery(&quot;SELECT COUNT(*) FROM menu_items&quot;)) { rs.next(); savedMenuCount=rs.getInt(1); }</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        if(savedMenuCount==0) return; // Preserve the service's first-run demo seed data.</span>
+<span class="fc" id="L41">        service.clearPersistedData();</span>
+<span class="fc" id="L42">        try (Statement st=connection.createStatement(); ResultSet rs=st.executeQuery(&quot;SELECT id,name,price,stock,active FROM menu_items ORDER BY id&quot;)) {</span>
+<span class="pc bpc" id="L43" title="1 of 4 branches missed.">            while(rs.next()) service.restoreMenuItem(rs.getInt(1),rs.getString(2),rs.getDouble(3),rs.getInt(4),rs.getInt(5)==1);</span>
+        }
+<span class="fc" id="L45">        try (Statement st=connection.createStatement(); ResultSet rs=st.executeQuery(&quot;SELECT id,customer_email,order_date,items,total,status,rating,prep_minutes,created_at,payment_status,order_type FROM orders ORDER BY id&quot;)) {</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">            while(rs.next()) {</span>
+<span class="fc" id="L47">                Integer rating=(Integer)rs.getObject(7);</span>
+<span class="fc" id="L48">                String created=rs.getString(9);</span>
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">                java.time.Instant createdAt=created==null?java.time.LocalDate.parse(rs.getString(3)).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant():java.time.Instant.parse(created);</span>
+<span class="fc" id="L50">                service.restoreOrder(rs.getInt(1),rs.getString(2),decode(rs.getString(4)),rs.getDouble(5),rs.getString(6),rating,rs.getInt(8),java.time.LocalDate.parse(rs.getString(3)),createdAt);</span>
+<span class="fc" id="L51">                service.setOrderPayment(rs.getInt(1),rs.getString(10),rs.getString(11));</span>
+<span class="fc" id="L52">            }</span>
+        }
+<span class="fc" id="L54">    }</span>
+<span class="pc bpc" id="L55" title="3 of 8 branches missed.">    private static Map&lt;Integer,Integer&gt; decode(String encoded){Map&lt;Integer,Integer&gt; result=new LinkedHashMap&lt;&gt;();if(encoded==null||encoded.isBlank())return result;for(String part:encoded.split(&quot;,&quot;)){String[] pair=part.split(&quot;:&quot;);if(pair.length==2)result.put(Integer.parseInt(pair[0]),Integer.parseInt(pair[1]));}return result;}</span>
+    public void sync(CafeteriaService service) throws SQLException {
+<span class="fc" id="L57">        connection.setAutoCommit(false);</span>
+        try {
+<span class="fc" id="L59">            try (PreparedStatement ps=connection.prepareStatement(&quot;INSERT INTO users(email,name,password,role) VALUES(?,?,?,?) ON CONFLICT(email) DO UPDATE SET name=excluded.name,password=excluded.password,role=excluded.role&quot;)) {</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">                for (CafeteriaService.User u:service.allUsers()) { ps.setString(1,u.email);ps.setString(2,u.name);ps.setString(3,u.passwordValue());ps.setString(4,u.role);ps.addBatch(); }</span>
+<span class="fc" id="L61">                ps.executeBatch();</span>
+            }
+<span class="fc" id="L63">            try (PreparedStatement ps=connection.prepareStatement(&quot;INSERT INTO menu_items(id,name,price,stock,active) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,price=excluded.price,stock=excluded.stock,active=excluded.active&quot;)) {</span>
+<span class="pc bpc" id="L64" title="1 of 4 branches missed.">                for (CafeteriaService.MenuItem m:service.allMenuItems()) { ps.setInt(1,m.id);ps.setString(2,m.name);ps.setDouble(3,m.price);ps.setInt(4,m.stock);ps.setInt(5,m.active?1:0);ps.addBatch(); }</span>
+<span class="fc" id="L65">                ps.executeBatch();</span>
+            }
+<span class="fc" id="L67">            try (PreparedStatement ps=connection.prepareStatement(&quot;INSERT INTO orders(id,customer_email,order_date,items,total,status,rating,prep_minutes,created_at,payment_status,order_type) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status,rating=excluded.rating,prep_minutes=excluded.prep_minutes,total=excluded.total,items=excluded.items,created_at=excluded.created_at,payment_status=excluded.payment_status&quot;)) {</span>
+<span class="pc bpc" id="L68" title="1 of 4 branches missed.">                for (CafeteriaService.Order o:service.allOrders()) { ps.setInt(1,o.id);ps.setString(2,o.customerEmail);ps.setString(3,o.date.toString());ps.setString(4,encode(o.items));ps.setDouble(5,o.total);ps.setString(6,o.status);if(o.rating==null)ps.setNull(7,Types.INTEGER);else ps.setInt(7,o.rating);ps.setInt(8,o.preparationMinutes);ps.setString(9,o.createdAt.toString());ps.setString(10,o.paymentStatus);ps.setString(11,o.type);ps.addBatch(); }</span>
+<span class="fc" id="L69">                ps.executeBatch();</span>
+            }
+<span class="fc" id="L71">            connection.commit();</span>
+<span class="nc" id="L72">        } catch(SQLException ex) { connection.rollback(); throw ex; }</span>
+<span class="fc" id="L73">        finally { connection.setAutoCommit(true); }</span>
+<span class="fc" id="L74">    }</span>
+<span class="fc" id="L75">    private static String encode(Map&lt;Integer,Integer&gt; items){StringJoiner j=new StringJoiner(&quot;,&quot;);items.forEach((k,v)-&gt;j.add(k+&quot;:&quot;+v));return j.toString();}</span>
+<span class="fc" id="L76">    @Override public void close() throws SQLException { connection.close(); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

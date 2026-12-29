@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CartService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">cafeteria-ordering-system</a> &gt; <a href="index.source.html" class="el_package">default</a> &gt; <span class="el_source">CartService.java</span></div><h1>CartService.java</h1><pre class="source lang-java linenums">import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** The shopping cart: add (R4), update (R5) and remove (R6). */
+final class CartService {
+    private static final int MAX_QUANTITY = 20;
+    private static final int MAX_LINES = 50;
+
+<span class="fc" id="L10">    private final Map&lt;Integer, Integer&gt; lines = new LinkedHashMap&lt;&gt;();</span>
+    private final MenuService menu;
+
+<span class="fc" id="L13">    CartService(MenuService menu) { this.menu = menu; }</span>
+
+    String add(int itemId, int quantity) {
+<span class="fc" id="L16">        CafeteriaService.MenuItem item = menu.find(itemId);</span>
+<span class="fc bfc" id="L17" title="All 4 branches covered.">        if (item == null || !item.isAvailable()) return &quot;Item is unavailable&quot;;</span>
+<span class="fc bfc" id="L18" title="All 2 branches covered.">        if (!isValidQuantity(quantity)) return &quot;Quantity must be 1–20&quot;;</span>
+<span class="fc bfc" id="L19" title="All 4 branches covered.">        if (!lines.containsKey(itemId) &amp;&amp; lines.size() &gt;= MAX_LINES) {</span>
+<span class="fc" id="L20">            return &quot;Cart can contain at most 50 distinct items&quot;;</span>
+        }
+<span class="fc" id="L22">        int total = lines.getOrDefault(itemId, 0) + quantity;</span>
+<span class="fc bfc" id="L23" title="All 2 branches covered.">        if (!isValidQuantity(total)) return &quot;Quantity must be 1–20&quot;;</span>
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        if (total &gt; item.stock) return &quot;Insufficient stock&quot;;</span>
+<span class="fc" id="L25">        lines.put(itemId, total);</span>
+<span class="fc" id="L26">        return &quot;Item added to cart&quot;;</span>
+    }
+
+    String update(int itemId, int quantity) {
+<span class="fc bfc" id="L30" title="All 2 branches covered.">        if (!lines.containsKey(itemId)) return &quot;Cart item not found&quot;;</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        if (!isValidQuantity(quantity)) return &quot;Quantity must be 1–20&quot;;</span>
+<span class="fc" id="L32">        CafeteriaService.MenuItem item = menu.find(itemId);</span>
+<span class="pc bpc" id="L33" title="1 of 4 branches missed.">        if (item == null || !item.isAvailable()) return &quot;Item is unavailable&quot;;</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        if (quantity &gt; item.stock) return &quot;Insufficient stock&quot;;</span>
+<span class="fc" id="L35">        lines.put(itemId, quantity);</span>
+<span class="fc" id="L36">        return &quot;Cart quantity updated&quot;;</span>
+    }
+
+    String remove(int itemId) {
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        if (lines.isEmpty()) return &quot;Cart is empty&quot;;</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        return lines.remove(itemId) == null ? &quot;Cart item not found&quot; : &quot;Item removed from cart&quot;;</span>
+    }
+
+    double subtotal() {
+<span class="fc" id="L45">        double total = 0;</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        for (Map.Entry&lt;Integer, Integer&gt; line : lines.entrySet()) {</span>
+<span class="fc" id="L47">            CafeteriaService.MenuItem item = menu.find(line.getKey());</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">            if (item != null) total += item.price * line.getValue();</span>
+<span class="fc" id="L49">        }</span>
+<span class="fc" id="L50">        return Money.round(total);</span>
+    }
+
+<span class="fc" id="L53">    Map&lt;Integer, Integer&gt; lines() { return Collections.unmodifiableMap(lines); }</span>
+<span class="fc" id="L54">    boolean isEmpty() { return lines.isEmpty(); }</span>
+<span class="fc" id="L55">    void clear() { lines.clear(); }</span>
+
+<span class="fc bfc" id="L57" title="All 4 branches covered.">    private static boolean isValidQuantity(int quantity) { return quantity &gt;= 1 &amp;&amp; quantity &lt;= MAX_QUANTITY; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

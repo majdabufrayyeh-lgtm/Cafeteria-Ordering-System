@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: RequirementsTest$R13_AddMenuItem
+-------------------------------------------------------------------------------
+Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.909 s -- in RequirementsTest$R13_AddMenuItem

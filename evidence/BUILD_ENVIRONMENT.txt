@@ -1,0 +1,10 @@
+Final merged build verification
+Date: 2026-12-28
+JDK: OpenJDK 17.0.21.1
+Maven: 3.8.7
+Command: mvn clean package
+Result: BUILD SUCCESS
+Surefire: 341 test cases; 340 passed; 0 failures; 0 errors; 1 skipped
+Skipped test: realPaymentGateway (payment is simulated; no external gateway is integrated)
+JaCoCo: 0.8.12
+Coverage: 58.84% instructions; 70.54% branches; 81.70% lines; 68.84% methods; 77.78% classes

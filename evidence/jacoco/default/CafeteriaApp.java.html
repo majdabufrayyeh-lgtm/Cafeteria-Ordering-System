@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CafeteriaApp.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">cafeteria-ordering-system</a> &gt; <a href="index.source.html" class="el_package">default</a> &gt; <span class="el_source">CafeteriaApp.java</span></div><h1>CafeteriaApp.java</h1><pre class="source lang-java linenums">import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import java.awt.*;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.*;
+
+/** Swing desktop client for the Cafeteria Ordering System. */
+public class CafeteriaApp extends JFrame {
+<span class="nc" id="L10">    private final CafeteriaService service = new CafeteriaService();</span>
+    private CafeteriaDatabase database;
+<span class="nc" id="L12">    private final DefaultTableModel menuModel = new DefaultTableModel(new Object[]{&quot;ID&quot;,&quot;Item&quot;,&quot;Price (JOD)&quot;,&quot;Stock&quot;,&quot;Availability&quot;},0){public boolean isCellEditable(int r,int c){return false;}};</span>
+<span class="nc" id="L13">    private final DefaultTableModel cartModel = new DefaultTableModel(new Object[]{&quot;ID&quot;,&quot;Item&quot;,&quot;Qty&quot;,&quot;Line total&quot;},0){public boolean isCellEditable(int r,int c){return false;}};</span>
+<span class="nc" id="L14">    private final JTable menuTable = new JTable(menuModel), cartTable = new JTable(cartModel);</span>
+<span class="nc" id="L15">    private final JLabel userLabel = new JLabel(&quot;Not signed in&quot;);</span>
+<span class="nc" id="L16">    private final JLabel subtotalLabel = new JLabel(&quot;Subtotal: 0.00 JOD&quot;);</span>
+<span class="nc" id="L17">    private final JTextArea ordersArea = new JTextArea();</span>
+<span class="nc" id="L18">    private final JTextField searchField = new JTextField(15);</span>
+
+    public CafeteriaApp(){
+<span class="nc" id="L21">        super(&quot;Cafeteria Ordering System&quot;);</span>
+<span class="nc" id="L22">        try { database=new CafeteriaDatabase(&quot;cafeteria.db&quot;); database.loadInto(service); database.sync(service); }</span>
+<span class="nc" id="L23">        catch(SQLException ex){JOptionPane.showMessageDialog(this,&quot;Database connection failed: &quot;+ex.getMessage(),&quot;Database&quot;,JOptionPane.ERROR_MESSAGE);}</span>
+<span class="nc" id="L24">        setDefaultCloseOperation(EXIT_ON_CLOSE);setSize(920,620);setLocationRelativeTo(null);</span>
+<span class="nc bnc" id="L25" title="All 2 branches missed.">        addWindowListener(new java.awt.event.WindowAdapter(){@Override public void windowClosing(java.awt.event.WindowEvent e){if(database!=null)try{database.close();}catch(SQLException ignored){}}});</span>
+<span class="nc" id="L26">        setLayout(new BorderLayout(10,10));</span>
+<span class="nc" id="L27">        JPanel top=new JPanel(new BorderLayout());top.setBorder(BorderFactory.createEmptyBorder(10,12,4,12));</span>
+<span class="nc" id="L28">        JLabel heading=new JLabel(&quot;Cafeteria Ordering System&quot;);heading.setFont(new Font(&quot;SansSerif&quot;,Font.BOLD,22));</span>
+<span class="nc" id="L29">        JPanel right=new JPanel(new FlowLayout(FlowLayout.RIGHT));right.add(userLabel);right.add(button(&quot;Login / Register&quot;,e-&gt;loginDialog()));right.add(button(&quot;Change Password&quot;,e-&gt;changePassword()));right.add(button(&quot;Logout&quot;,e-&gt;{service.logout();userLabel.setText(&quot;Not signed in&quot;);ordersArea.setText(&quot;&quot;);refreshAll();}));top.add(heading,BorderLayout.WEST);top.add(right,BorderLayout.EAST);add(top,BorderLayout.NORTH);</span>
+<span class="nc" id="L30">        JTabbedPane tabs=new JTabbedPane();tabs.addTab(&quot;Menu &amp; Cart&quot;,customerPanel());tabs.addTab(&quot;My Orders&quot;,ordersPanel());tabs.addTab(&quot;Admin&quot;,adminPanel());add(tabs,BorderLayout.CENTER);</span>
+<span class="nc" id="L31">        refreshAll();</span>
+<span class="nc" id="L32">    }</span>
+    private JPanel customerPanel(){
+<span class="nc" id="L34">        JPanel panel=new JPanel(new BorderLayout(8,8));JPanel search=new JPanel(new FlowLayout(FlowLayout.LEFT));search.add(new JLabel(&quot;Search (2–30 chars):&quot;));search.add(searchField);search.add(button(&quot;Search&quot;,e-&gt;search()));search.add(button(&quot;Show All&quot;,e-&gt;refreshMenu()));panel.add(search,BorderLayout.NORTH);</span>
+<span class="nc" id="L35">        JSplitPane split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,new JScrollPane(menuTable),new JScrollPane(cartTable));split.setResizeWeight(.58);panel.add(split,BorderLayout.CENTER);</span>
+<span class="nc" id="L36">        JPanel actions=new JPanel(new FlowLayout(FlowLayout.RIGHT));actions.add(button(&quot;Add Selected&quot;,e-&gt;addSelected()));actions.add(button(&quot;Update Qty&quot;,e-&gt;updateQty()));actions.add(button(&quot;Remove&quot;,e-&gt;removeSelected()));actions.add(button(&quot;Checkout&quot;,e-&gt;checkout()));actions.add(subtotalLabel);panel.add(actions,BorderLayout.SOUTH);return panel;</span>
+    }
+    private JPanel ordersPanel(){
+<span class="nc" id="L39">        JPanel p=new JPanel(new BorderLayout());ordersArea.setEditable(false);p.add(new JScrollPane(ordersArea),BorderLayout.CENTER);</span>
+<span class="nc" id="L40">        JPanel actions=new JPanel(new FlowLayout(FlowLayout.RIGHT));</span>
+<span class="nc bnc" id="L41" title="All 2 branches missed.">        actions.add(button(&quot;Refresh History&quot;,e-&gt;{if(requireLogin())ordersArea.setText(orderText());}));</span>
+<span class="nc bnc" id="L42" title="All 4 branches missed.">        actions.add(button(&quot;View Order&quot;,e-&gt;{if(!requireLogin())return;Integer id=askOrderId();if(id!=null)message(service.viewOrder(id));}));</span>
+<span class="nc" id="L43">        actions.add(button(&quot;Cancel Pending Order&quot;,e-&gt;cancelOrder()));</span>
+<span class="nc" id="L44">        actions.add(button(&quot;Pay for Order&quot;,e-&gt;payOrder()));</span>
+<span class="nc" id="L45">        actions.add(button(&quot;Rate Completed Order&quot;,e-&gt;rateOrder()));</span>
+<span class="nc" id="L46">        p.add(actions,BorderLayout.SOUTH);return p;</span>
+    }
+<span class="nc" id="L48">    private JPanel adminPanel(){JPanel p=new JPanel(new GridLayout(0,2,10,10));p.setBorder(BorderFactory.createEmptyBorder(18,18,18,18));</span>
+<span class="nc" id="L49">        p.add(button(&quot;Add Menu Item&quot;,e-&gt;addMenuItem()));p.add(button(&quot;Update Stock&quot;,e-&gt;updateStock()));p.add(button(&quot;Deactivate Item&quot;,e-&gt;deactivateItem()));p.add(button(&quot;Update Order Status&quot;,e-&gt;updateStatus()));p.add(button(&quot;Sales Report&quot;,e-&gt;salesReport()));return p;}</span>
+<span class="nc" id="L50">    private JButton button(String text,java.util.function.Consumer&lt;java.awt.event.ActionEvent&gt; action){JButton b=new JButton(text);b.addActionListener(action::accept);return b;}</span>
+<span class="nc bnc" id="L51" title="All 6 branches missed.">    private void refreshMenu(){menuModel.setRowCount(0);var items=service.listMenu(50);if(items.isEmpty())message(&quot;No items available&quot;);for(var m:items)menuModel.addRow(new Object[]{m.id,m.name,String.format(Locale.US,&quot;%.2f&quot;,m.price),m.stock,m.isAvailable()?&quot;Available&quot;:&quot;Sold out&quot;});}</span>
+<span class="nc bnc" id="L52" title="All 4 branches missed.">    private void refreshCart(){cartModel.setRowCount(0);for(var en:service.getCart().entrySet()){var item=findItem(en.getKey());if(item!=null)cartModel.addRow(new Object[]{item.id,item.name,en.getValue(),String.format(Locale.US,&quot;%.2f&quot;,item.price*en.getValue())});}subtotalLabel.setText(String.format(Locale.US,&quot;Subtotal: %.2f JOD&quot;,service.getCartSubtotal()));}</span>
+<span class="nc bnc" id="L53" title="All 4 branches missed.">    private CafeteriaService.MenuItem findItem(int id){for(var m:service.allMenuItems())if(m.id==id)return m;return null;}</span>
+<span class="nc" id="L54">    private void refreshAll(){refreshMenu();refreshCart();}</span>
+<span class="nc bnc" id="L55" title="All 6 branches missed.">    private void search(){try{var results=service.searchMenuItems(searchField.getText());menuModel.setRowCount(0);if(results.isEmpty())message(&quot;No matching items&quot;);for(var m:results)menuModel.addRow(new Object[]{m.id,m.name,String.format(Locale.US,&quot;%.2f&quot;,m.price),m.stock,m.isAvailable()?&quot;Available&quot;:&quot;Sold out&quot;});}catch(Exception ex){error(ex.getMessage());}}</span>
+<span class="nc bnc" id="L56" title="All 4 branches missed.">    private void addSelected(){int row=menuTable.getSelectedRow();if(row&lt;0){error(&quot;Select a menu item first&quot;);return;}int id=(int)menuModel.getValueAt(row,0);String q=JOptionPane.showInputDialog(this,&quot;Quantity (1–20):&quot;,&quot;1&quot;);if(q==null)return;try{message(service.addToCart(id,Integer.parseInt(q)));refreshCart();}catch(NumberFormatException ex){error(&quot;Enter a whole number&quot;);}}</span>
+<span class="nc bnc" id="L57" title="All 4 branches missed.">    private void updateQty(){int row=cartTable.getSelectedRow();if(row&lt;0){error(&quot;Select a cart item first&quot;);return;}int id=(int)cartModel.getValueAt(row,0);String q=JOptionPane.showInputDialog(this,&quot;New quantity:&quot;,cartModel.getValueAt(row,2));if(q==null)return;try{message(service.updateCartQuantity(id,Integer.parseInt(q)));refreshCart();}catch(NumberFormatException ex){error(&quot;Enter a whole number&quot;);}}</span>
+<span class="nc bnc" id="L58" title="All 2 branches missed.">    private void removeSelected(){int row=cartTable.getSelectedRow();if(row&lt;0){error(&quot;Select a cart item first&quot;);return;}message(service.removeFromCart((int)cartModel.getValueAt(row,0)));refreshCart();}</span>
+    private void checkout(){
+<span class="nc bnc" id="L60" title="All 2 branches missed.">        if(!requireLogin())return;</span>
+<span class="nc" id="L61">        String code=JOptionPane.showInputDialog(this,&quot;Discount code (leave blank to skip):&quot;);</span>
+<span class="nc bnc" id="L62" title="All 4 branches missed.">        if(code!=null&amp;&amp;!code.isBlank()) message(service.applyDiscountCode(code,service.getCartSubtotal()));</span>
+<span class="nc bnc" id="L63" title="All 2 branches missed.">        String[] types={&quot;PICKUP&quot;,&quot;DINE-IN&quot;};String type=(String)JOptionPane.showInputDialog(this,&quot;Choose order type:&quot;,&quot;Checkout&quot;,JOptionPane.QUESTION_MESSAGE,null,types,types[0]);if(type==null)return;</span>
+<span class="nc" id="L64">        String result=service.placeOrder(type);message(result);persist();refreshAll();</span>
+<span class="nc" id="L65">    }</span>
+<span class="nc bnc" id="L66" title="All 2 branches missed.">    private Integer askOrderId(){String value=JOptionPane.showInputDialog(this,&quot;Order ID:&quot;);if(value==null)return null;try{return Integer.parseInt(value);}catch(NumberFormatException ex){error(&quot;Enter a valid order ID&quot;);return null;}}</span>
+<span class="nc bnc" id="L67" title="All 2 branches missed.">    private void cancelOrder(){Integer id=askOrderId();if(id==null)return;message(service.cancelOrder(id));persist();}</span>
+<span class="nc bnc" id="L68" title="All 4 branches missed.">    private void payOrder(){Integer id=askOrderId();if(id==null)return;String amount=JOptionPane.showInputDialog(this,&quot;Amount paid (JOD):&quot;);if(amount==null)return;try{message(service.processPayment(id,Double.parseDouble(amount)));persist();}catch(NumberFormatException ex){error(&quot;Enter a valid amount&quot;);}}</span>
+<span class="nc bnc" id="L69" title="All 4 branches missed.">    private void rateOrder(){Integer id=askOrderId();if(id==null)return;String value=JOptionPane.showInputDialog(this,&quot;Rating (1–5):&quot;);if(value==null)return;try{message(service.rateCompletedOrder(id,Integer.parseInt(value)));persist();}catch(NumberFormatException ex){error(&quot;Enter a rating from 1 to 5&quot;);}}</span>
+<span class="nc" id="L70">    private String orderText(){return &quot;ORDER HISTORY\n\n&quot;+service.describeHistory(service.viewOrderHistory(20));}</span>
+<span class="nc bnc" id="L71" title="All 2 branches missed.">    private boolean requireLogin(){if(!service.isSignedIn())loginDialog();return service.isSignedIn();}</span>
+<span class="nc bnc" id="L72" title="All 8 branches missed.">    private void loginDialog(){JTextField email=new JTextField(),pass=new JPasswordField();Object[] fields={&quot;Email&quot;,email,&quot;Password&quot;,pass};if(JOptionPane.showConfirmDialog(this,fields,&quot;Login&quot;,JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;String result=service.login(email.getText(),pass.getText());if(&quot;Login successful&quot;.equals(result)){userLabel.setText(&quot;Signed in: &quot;+service.getSignedInEmail());ordersArea.setText(&quot;&quot;);refreshAll();message(result);}else if(&quot;Invalid email or password&quot;.equals(result)){int create=JOptionPane.showConfirmDialog(this,&quot;Login failed. Register a new customer account?&quot;,&quot;Register&quot;,JOptionPane.YES_NO_OPTION);if(create==JOptionPane.YES_OPTION)registerDialog();else error(result);}else error(result);}</span>
+<span class="nc bnc" id="L73" title="All 4 branches missed.">    private void registerDialog(){JTextField name=new JTextField(),email=new JTextField(),pass=new JPasswordField();Object[] f={&quot;Name&quot;,name,&quot;Email&quot;,email,&quot;Password (6–20 chars)&quot;,pass};if(JOptionPane.showConfirmDialog(this,f,&quot;Register&quot;,JOptionPane.OK_CANCEL_OPTION)==JOptionPane.OK_OPTION){String result=service.register(name.getText(),email.getText(),pass.getText());message(result);if(&quot;Registration successful&quot;.equals(result)){userLabel.setText(&quot;Signed in: &quot;+service.getSignedInEmail());ordersArea.setText(&quot;&quot;);refreshAll();persist();}}}</span>
+<span class="nc bnc" id="L74" title="All 2 branches missed.">    private void addMenuItem(){JTextField n=new JTextField();JTextField price=new JTextField();Object[] f={&quot;Item name&quot;,n,&quot;Price (0.25–50 JOD)&quot;,price};if(JOptionPane.showConfirmDialog(this,f,&quot;Add Item&quot;,JOptionPane.OK_CANCEL_OPTION)==JOptionPane.OK_OPTION)try{message(service.addMenuItem(n.getText(),Double.parseDouble(price.getText())));persist();refreshMenu();}catch(Exception ex){error(ex.getMessage());}}</span>
+<span class="nc bnc" id="L75" title="All 4 branches missed.">    private void updateStock(){String id=JOptionPane.showInputDialog(this,&quot;Item ID:&quot;);if(id==null)return;String qty=JOptionPane.showInputDialog(this,&quot;Stock (0–500):&quot;);if(qty==null)return;try{message(service.updateItemStock(Integer.parseInt(id),qty));persist();refreshMenu();}catch(Exception ex){error(&quot;Enter valid whole numbers&quot;);}}</span>
+<span class="nc bnc" id="L76" title="All 4 branches missed.">    private void deactivateItem(){String id=JOptionPane.showInputDialog(this,&quot;Item ID:&quot;);if(id==null)return;String reason=JOptionPane.showInputDialog(this,&quot;Reason (5–100 chars):&quot;);if(reason==null)return;try{message(service.deactivateMenuItem(Integer.parseInt(id),reason));persist();refreshMenu();}catch(Exception ex){error(&quot;Enter a valid item ID&quot;);}}</span>
+    private void updateStatus(){
+<span class="nc bnc" id="L78" title="All 2 branches missed.">        String id=JOptionPane.showInputDialog(this,&quot;Order ID:&quot;);if(id==null)return;</span>
+<span class="nc" id="L79">        String[] statuses={&quot;PREPARING&quot;,&quot;READY&quot;,&quot;COMPLETED&quot;};</span>
+<span class="nc" id="L80">        String target=(String)JOptionPane.showInputDialog(this,&quot;New status:&quot;,&quot;Update Order Status&quot;,JOptionPane.QUESTION_MESSAGE,null,statuses,statuses[0]);</span>
+<span class="nc bnc" id="L81" title="All 2 branches missed.">        if(target==null)return;</span>
+<span class="nc" id="L82">        int prepMinutes=0;</span>
+<span class="nc bnc" id="L83" title="All 2 branches missed.">        if(&quot;PREPARING&quot;.equals(target)){</span>
+<span class="nc bnc" id="L84" title="All 2 branches missed.">            String prep=JOptionPane.showInputDialog(this,&quot;Preparation minutes (1–60):&quot;);if(prep==null)return;</span>
+<span class="nc" id="L85">            try{prepMinutes=Integer.parseInt(prep);}catch(NumberFormatException ex){error(&quot;Enter valid preparation minutes&quot;);return;}</span>
+        }
+<span class="nc" id="L87">        try{message(service.updateOrderStatus(Integer.parseInt(id),target,prepMinutes));persist();}</span>
+<span class="nc" id="L88">        catch(NumberFormatException ex){error(&quot;Enter a valid order ID&quot;);}</span>
+<span class="nc" id="L89">    }</span>
+    private void salesReport(){
+<span class="nc" id="L91">        JTextField from=new JTextField(LocalDate.now().minusDays(6).toString()),to=new JTextField(LocalDate.now().toString());</span>
+<span class="nc" id="L92">        Object[] fields={&quot;From (YYYY-MM-DD)&quot;,from,&quot;To (YYYY-MM-DD), 1 to 31 days&quot;,to};</span>
+<span class="nc bnc" id="L93" title="All 2 branches missed.">        if(JOptionPane.showConfirmDialog(this,fields,&quot;Sales Report&quot;,JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;</span>
+<span class="nc" id="L94">        try{message(service.viewSalesReport(LocalDate.parse(from.getText().trim()),LocalDate.parse(to.getText().trim())).toString());}</span>
+<span class="nc" id="L95">        catch(java.time.format.DateTimeParseException ex){error(&quot;Enter dates as YYYY-MM-DD&quot;);}</span>
+<span class="nc" id="L96">        catch(SecurityException|IllegalArgumentException ex){error(ex.getMessage());}</span>
+<span class="nc" id="L97">    }</span>
+<span class="nc bnc" id="L98" title="All 2 branches missed.">    private void changePassword(){JPasswordField a=new JPasswordField(),b=new JPasswordField(),c=new JPasswordField();Object[] f={&quot;Current password&quot;,a,&quot;New password&quot;,b,&quot;Confirm new password&quot;,c};if(JOptionPane.showConfirmDialog(this,f,&quot;Change Password&quot;,JOptionPane.OK_CANCEL_OPTION)==JOptionPane.OK_OPTION){message(service.changePassword(a.getText(),b.getText(),c.getText()));persist();}}</span>
+<span class="nc bnc" id="L99" title="All 2 branches missed.">    private void persist(){if(database!=null)try{database.sync(service);}catch(SQLException ex){error(&quot;Could not save database: &quot;+ex.getMessage());}}</span>
+<span class="nc" id="L100">    private void message(String s){JOptionPane.showMessageDialog(this,s,&quot;Cafeteria&quot;,JOptionPane.INFORMATION_MESSAGE);}private void error(String s){JOptionPane.showMessageDialog(this,s,&quot;Cafeteria&quot;,JOptionPane.ERROR_MESSAGE);}</span>
+<span class="nc" id="L101">    public static void main(String[] args){SwingUtilities.invokeLater(()-&gt;new CafeteriaApp().setVisible(true));}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

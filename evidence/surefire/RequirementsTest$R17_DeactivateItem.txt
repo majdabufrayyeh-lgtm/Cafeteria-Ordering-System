@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: RequirementsTest$R17_DeactivateItem
+-------------------------------------------------------------------------------
+Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.604 s -- in RequirementsTest$R17_DeactivateItem

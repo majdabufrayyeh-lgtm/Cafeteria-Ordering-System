@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: RequirementsTest$R16_SearchMenu
+-------------------------------------------------------------------------------
+Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.698 s -- in RequirementsTest$R16_SearchMenu
